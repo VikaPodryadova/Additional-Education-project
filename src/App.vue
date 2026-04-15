@@ -2,7 +2,6 @@
   <div class="app-container">
     <h1>⭐Склад косметики⭐</h1>
     
-    <!-- КАТЕГОРИИ -->
     <section class="section">
       <h2>🌸 Категории</h2>
       <ul>
@@ -22,7 +21,6 @@
       </div>
     </section>
 
-    <!-- СРЕДСТВА -->
     <section class="section">
       <h2>✨ Средства</h2>
       <ul>
@@ -47,7 +45,6 @@
       </div>
     </section>
 
-    <!-- МЕСТА ХРАНЕНИЯ -->
     <section class="section">
       <h2>🗄️ Места хранения</h2>
       <ul>
@@ -74,7 +71,6 @@
       </div>
     </section>
 
-    <!-- СТАТИСТИКА -->
     <div class="stats" v-if="storageLocations.length > 0">
       <p>📊 Всего на складе: {{ totalQuantity }} шт.</p>
       <p>📦 Категорий: {{ categories.length }} | Средств: {{ products.length }} | Мест: {{ storageLocations.length }}</p>
@@ -90,7 +86,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 
-// КАТЕГОРИИ
 const categories = ref([
   { id: 1, name: 'Уход за лицом', description: 'Кремы, сыворотки, тонеры, маски, пилинги' },
   { id: 2, name: 'Уход за телом', description: 'Лосьоны, скрабы, масла, молочко, антицеллюлитные средства' },
@@ -103,7 +98,6 @@ const categories = ref([
   { id: 9, name: 'Наборы', description: 'Готовые наборы' },
 ])
 
-// СРЕДСТВА
 const products = ref([
   { id: 1, name: 'Сыворотка для лица', brand: 'MIXIT', categoryId: 1, expirationDate: '2026-01-15' },
   { id: 2, name: 'Крем для лица с витамином C', brand: 'The Act', categoryId: 1, expirationDate: '2027-02-22' },
@@ -131,7 +125,6 @@ const products = ref([
   { id: 24, name: 'Набор скрабов для тела кокос и грейпфрут', brand: 'The Act', categoryId: 9, expirationDate: '2028-12-29' },
 ])
 
-// МЕСТА ХРАНЕНИЯ
 const storageLocations = ref([
   { id: 1, name: 'Стеллаж А, полка 1', productId: 1, quantity: 5, expirationDate: '2026-01-15' },
   { id: 2, name: 'Стеллаж А, полка 1', productId: 2, quantity: 3, expirationDate: '2027-02-22' },
@@ -291,7 +284,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* ПАСТЕЛЬНЫЕ ТОНА */
 .app-container {
   max-width: 1400px;
   margin: 0 auto;
@@ -310,7 +302,6 @@ h1 {
   letter-spacing: 1px;
 }
 
-/* СЕКЦИИ */
 .section {
   background: #ffffff;
   border-radius: 20px;
@@ -339,7 +330,6 @@ h2 {
   font-weight: 500;
 }
 
-/* СПИСОК — ТЕПЕРЬ ВСЁ РОВНО */
 .items-list {
   display: flex;
   flex-direction: column;
@@ -564,7 +554,6 @@ input:focus, select:focus {
   margin: 0;
 }
 
-/* АДАПТИВНОСТЬ */
 @media (max-width: 900px) {
   .item-card {
     grid-template-columns: 40px 1fr 80px !important;
