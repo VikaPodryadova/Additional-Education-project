@@ -1,12 +1,30 @@
 <template>
   <div class="app-container">
-    <h1>⭐Склад косметики⭐</h1>
-    
+    <h1 class="title-with-stars">
+      ⭐ Склад косметики ⭐
+      <div class="stars-over-title">
+        <span v-for="star in stars" :key="star.id" class="star" :style="star.style">⭐</span>
+      </div>
+    </h1>
+
+    <div class="search-wrapper">
+      <input 
+        v-model="searchInput" 
+        @keyup.enter="performSearch" 
+        type="text" 
+        placeholder="Поиск средств "
+        class="search-input"
+      />
+      <button v-if="searchInput" class="clear-search" @click="clearSearch">✖</button>
+      <button class="search-btn" @click="performSearch">🔍 Найти</button>
+    </div>
+
     <section class="section">
       <h2>🌸 Категории</h2>
       <ul>
         <li v-for="cat in categories" :key="cat.id">
           <span class="item-id">#{{ cat.id }}</span>
+          <span class="category-icon">{{ getCategoryIcon(cat.id) }}</span>
           <strong>{{ cat.name }}</strong> - {{ cat.description }}
           <div class="item-actions">
             <button class="edit-btn" @click="editCategory(cat)">✏️</button>
@@ -23,8 +41,11 @@
 
     <section class="section">
       <h2>✨ Средства</h2>
-      <ul>
-        <li v-for="prod in productsWithCategory" :key="prod.id">
+      <div v-if="filteredProducts.length === 0 && searchQuery" class="no-results">
+        🔍 Ничего не найдено для "{{ searchQuery }}"
+      </div>
+      <ul v-else>
+        <li v-for="prod in filteredProducts" :key="prod.id">
           <span class="item-id">#{{ prod.id }}</span>
           <strong>{{ prod.name }}</strong> ({{ prod.brand }}) - {{ prod.categoryName }}
           <div class="item-actions">
@@ -52,7 +73,9 @@
           <span class="item-id">#{{ loc.id }}</span>
           <strong>{{ loc.name }}</strong> - {{ loc.productName }} 
           <span class="quantity-badge">{{ loc.quantity }} шт.</span>
-          <span class="expiry-badge" v-if="loc.expirationDate">📅 до {{ loc.expirationDate }}</span>
+          <span class="expiry-badge" v-if="loc.expirationDate" :class="{ expired: isExpired(loc.expirationDate) }">
+            📅 до {{ loc.expirationDate }}
+          </span>
           <div class="item-actions">
             <button class="edit-btn" @click="editStorage(loc)">✏️</button>
             <button class="delete-btn" @click="deleteStorage(loc.id)">🗑️</button>
@@ -74,6 +97,7 @@
     <div class="stats" v-if="storageLocations.length > 0">
       <p>📊 Всего на складе: {{ totalQuantity }} шт.</p>
       <p>📦 Категорий: {{ categories.length }} | Средств: {{ products.length }} | Мест: {{ storageLocations.length }}</p>
+      <p v-if="soonExpiringCount > 0" class="warning-text">⚠️ Заканчивается (менее 10 шт): {{ soonExpiringCount }} позиций</p>
     </div>
     <div class="stats empty" v-else>
       <p>📭 На складе пока нет товаров</p>
@@ -85,6 +109,37 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+
+const stars = ref([])
+
+const createStars = () => {
+  const starCount = 30
+  for (let i = 0; i < starCount; i++) {
+    stars.value.push({
+      id: i,
+      style: {
+        left: Math.random() * 100 + '%',
+        top: Math.random() * 100 + '%',
+        animationDuration: 2 + Math.random() * 4 + 's',
+        animationDelay: Math.random() * 3 + 's',
+        fontSize: (10 + Math.random() * 16) + 'px',
+        opacity: 0.4 + Math.random() * 0.6
+      }
+    })
+  }
+}
+
+const searchInput = ref('')
+const searchQuery = ref('')
+
+const performSearch = () => {
+  searchQuery.value = searchInput.value
+}
+
+const clearSearch = () => {
+  searchInput.value = ''
+  searchQuery.value = ''
+}
 
 const categories = ref([
   { id: 1, name: 'Уход за лицом', description: 'Кремы, сыворотки, тонеры, маски, пилинги' },
@@ -164,6 +219,15 @@ const productsWithCategory = computed(() => {
   }))
 })
 
+const filteredProducts = computed(() => {
+  if (!searchQuery.value) return productsWithCategory.value
+  const query = searchQuery.value.toLowerCase().trim()
+  return productsWithCategory.value.filter(prod => 
+    prod.name.toLowerCase().includes(query) || 
+    prod.brand.toLowerCase().includes(query)
+  )
+})
+
 const storagesWithProduct = computed(() => {
   return storageLocations.value.map(loc => {
     const product = products.value.find(p => p.id === loc.productId)
@@ -178,7 +242,22 @@ const totalQuantity = computed(() => {
   return storageLocations.value.reduce((sum, loc) => sum + loc.quantity, 0)
 })
 
-// Категории
+const soonExpiringCount = computed(() => {
+  return storageLocations.value.filter(loc => loc.quantity < 10).length
+})
+
+const isExpired = (date) => {
+  return new Date(date) < new Date()
+}
+
+const getCategoryIcon = (id) => {
+  const icons = {
+    1: '🧴', 2: '🧼', 3: '🫧', 4: '💄', 5: '👁️',
+    6: '💋', 7: '💧', 8: '☀️', 9: '🎁'
+  }
+  return icons[id] || '✨'
+}
+
 const addCategory = () => {
   if (!newCategory.value.name) return
   categories.value.push({
@@ -202,7 +281,6 @@ const editCategory = (cat) => {
   if (newDesc !== null) cat.description = newDesc
 }
 
-// Средства
 const addProduct = () => {
   if (!newProduct.value.name) return
   products.value.push({
@@ -229,7 +307,6 @@ const editProduct = (prod) => {
   if (newBrand !== null) prod.brand = newBrand
 }
 
-// Места хранения
 const addStorage = () => {
   if (!newStorage.value.name || !newStorage.value.productId) return
   storageLocations.value.push({
@@ -280,220 +357,247 @@ watch([categories, products, storageLocations], () => {
 
 onMounted(() => {
   loadFromLocalStorage()
+  createStars()
 })
 </script>
 
 <style scoped>
 .app-container {
+  position: relative;
   max-width: 1400px;
   margin: 0 auto;
   padding: 20px;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: #fef9f5;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: linear-gradient(135deg, #ffe8e0 0%, #ffd4c8 100%);
   min-height: 100vh;
 }
 
-h1 {
+.title-with-stars {
+  position: relative;
   text-align: center;
-  color: #d4969b;
-  font-size: 2rem;
+  color: #e86f6f;
+  font-size: 2.5rem;
   margin-bottom: 30px;
-  font-weight: 400;
-  letter-spacing: 1px;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+  display: inline-block;
+  width: 100%;
+}
+
+.stars-over-title {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  width: 100%;
+  height: 80px;
+  pointer-events: none;
+  z-index: 10;
+  overflow: visible;
+}
+
+.star {
+  position: absolute;
+  animation: floatStar linear infinite;
+  user-select: none;
+  text-shadow: 0 0 3px gold;
+}
+
+@keyframes floatStar {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-60px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.search-wrapper {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  flex: 1;
+  padding: 14px 20px;
+  border: 2px solid #ffb89a;
+  border-radius: 60px;
+  font-size: 1rem;
+  background: white;
+  transition: all 0.3s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #e86f6f;
+  box-shadow: 0 0 0 3px rgba(232, 111, 111, 0.2);
+}
+
+.search-btn {
+  background: #e86f6f;
+  color: white;
+  border: none;
+  border-radius: 60px;
+  padding: 14px 28px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.2s;
+}
+
+.search-btn:hover {
+  background: #e05858;
+  transform: scale(1.02);
+}
+
+.clear-search {
+  background: #ffe0d5;
+  border: none;
+  border-radius: 60px;
+  padding: 14px 20px;
+  cursor: pointer;
+  color: #e86f6f;
+  font-size: 1rem;
 }
 
 .section {
-  background: #ffffff;
+  background: white;
   border-radius: 20px;
   padding: 20px;
   margin-bottom: 24px;
-  border: 1px solid #f0e4dc;
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #f3e1d9;
-  padding-bottom: 10px;
-}
-
-.section-icon {
-  font-size: 1.3rem;
+  border: 1px solid #ffb89a;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
 }
 
 h2 {
+  color: #e86f6f;
+  margin: 0 0 16px 0;
+  font-size: 1.3rem;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #ffe0d5;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
   margin: 0;
-  color: #b89a8b;
-  font-size: 1.2rem;
-  font-weight: 500;
 }
 
-.items-list {
+li {
+  background: #fffaf8;
+  border: 1px solid #ffcdb5;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.item-card {
-  display: grid;
-  grid-template-columns: 50px 1fr 100px;
+  flex-wrap: wrap;
   align-items: center;
-  background: #fefaf8;
-  padding: 10px 15px;
-  border-radius: 12px;
-  border: 1px solid #f5e6df;
-  gap: 12px;
+  gap: 10px;
+  transition: all 0.2s;
 }
 
-/* Для категорий (3 колонки) */
-.item-card.category {
-  grid-template-columns: 50px 180px 1fr 100px;
-}
-
-/* Для средств (4 колонки) */
-.item-card.product {
-  grid-template-columns: 50px 200px 130px 1fr 100px;
-}
-
-/* Для мест хранения (5 колонок) */
-.item-card.storage {
-  grid-template-columns: 50px 160px 200px 70px 100px 100px;
+li:hover {
+  transform: translateX(5px);
+  border-color: #e86f6f;
+  box-shadow: 0 2px 8px rgba(232, 111, 111, 0.15);
 }
 
 .item-id {
-  background: #f3e1d9;
-  color: #b16e62;
-  padding: 4px 8px;
-  border-radius: 16px;
+  background: #ffe0d5;
+  color: #e86f6f;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.category-icon {
+  font-size: 1.3rem;
+  min-width: 32px;
+  text-align: center;
+}
+
+.quantity-badge {
+  background: #e8f5e8;
+  color: #6fbf6f;
+  padding: 3px 10px;
+  border-radius: 20px;
   font-size: 0.7rem;
   font-weight: 600;
-  text-align: center;
-  width: 30px;
-  display: inline-block;
 }
 
-.item-name {
-  font-weight: 500;
-  color: #5c4b43;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.item-brand {
-  color: #a8897a;
-  font-size: 0.85rem;
-}
-
-.item-category {
-  background: #f5ede8;
+.expiry-badge {
+  background: #fff0e0;
+  color: #e89f6f;
   padding: 3px 10px;
   border-radius: 20px;
   font-size: 0.7rem;
-  color: #b16e62;
-  width: fit-content;
 }
 
-.item-desc {
-  color: #a8897a;
-  font-size: 0.8rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.item-product {
-  color: #5c4b43;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.quantity {
-  background: #e8f0e7;
-  color: #7faa7a;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-align: center;
-}
-
-.expiry {
-  background: #fef3db;
-  color: #d4a373;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 0.7rem;
-  white-space: nowrap;
+.expired {
+  background: #ffe0e0;
+  color: #e86f6f;
+  text-decoration: line-through;
 }
 
 .item-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
+  display: inline-flex;
+  gap: 5px;
+  margin-left: auto;
 }
 
-/* КНОПКИ */
 button {
   background: transparent;
   border: none;
   border-radius: 30px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   cursor: pointer;
-  transition: all 0.2s ease;
   font-size: 0.8rem;
+  transition: all 0.2s;
 }
 
 .edit-btn {
-  background: #f5ede8;
-  color: #c09b8a;
-}
-
-.edit-btn:hover {
-  background: #e8d9d1;
+  background: #f0e6e0;
+  color: #e89f6f;
 }
 
 .delete-btn {
-  background: #fef0ec;
-  color: #dba594;
-}
-
-.delete-btn:hover {
-  background: #fce4db;
-  color: #c97a62;
+  background: #ffe0e0;
+  color: #e86f6f;
 }
 
 .add-btn {
-  background: #e8d9d1;
-  color: #8b6b5e;
+  background: #e86f6f;
+  color: white;
   padding: 8px 20px;
 }
 
-.add-btn:hover {
-  background: #deccc1;
-}
-
 .reset-btn {
-  background: #f5e6df;
-  color: #b89a8b;
+  background: #ffe0d5;
+  color: #e86f6f;
   border: none;
   padding: 12px 24px;
-  font-size: 0.9rem;
+  font-size: 1rem;
   border-radius: 30px;
   width: 100%;
   margin-top: 20px;
-  font-weight: 500;
+  cursor: pointer;
+  font-weight: 600;
 }
 
-.reset-btn:hover {
-  background: #eedcd3;
+button:hover {
+  transform: scale(1.02);
+  opacity: 0.9;
 }
 
-/* ФОРМЫ */
 .form-row {
   display: flex;
   gap: 10px;
@@ -504,7 +608,7 @@ button {
 
 input, select {
   padding: 8px 14px;
-  border: 1px solid #eedcd3;
+  border: 1px solid #ffcdb5;
   border-radius: 30px;
   font-size: 0.85rem;
   background: white;
@@ -513,68 +617,65 @@ input, select {
 
 input:focus, select:focus {
   outline: none;
-  border-color: #dbb8aa;
-  box-shadow: 0 0 0 2px rgba(219, 184, 170, 0.2);
+  border-color: #e86f6f;
 }
 
-/* СТАТИСТИКА */
 .stats {
-  background: #fbf3ef;
-  padding: 20px;
+  background: white;
+  padding: 15px 20px;
   border-radius: 20px;
   text-align: center;
   margin-bottom: 20px;
-  border: 1px solid #f5e4db;
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  flex-wrap: wrap;
+  border: 1px solid #ffb89a;
 }
 
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.stats p {
+  margin: 5px 0;
+  color: #b8866f;
 }
 
-.stat-value {
-  font-size: 1.8rem;
-  font-weight: 500;
-  color: #d4969b;
-}
-
-.stat-label {
-  font-size: 0.75rem;
-  color: #b89a8b;
-  margin-top: 4px;
+.warning-text {
+  color: #e86f6f;
+  font-weight: bold;
 }
 
 .stats.empty p {
   color: #cfb6a8;
-  margin: 0;
 }
 
-@media (max-width: 900px) {
-  .item-card {
-    grid-template-columns: 40px 1fr 80px !important;
-    gap: 8px;
+.no-results {
+  text-align: center;
+  padding: 30px;
+  background: white;
+  border-radius: 20px;
+  color: #e86f6f;
+  font-weight: 500;
+}
+@media (max-width: 700px) {
+  li {
+    flex-direction: column;
+    align-items: flex-start;
   }
   
-  .item-id {
-    width: 25px;
-    font-size: 0.65rem;
+  .item-actions {
+    margin-left: 0;
+    align-self: flex-end;
   }
   
-  .item-name, .item-desc, .item-product {
-    white-space: normal;
+  .form-row {
+    flex-direction: column;
   }
   
-  .stats {
-    gap: 20px;
+  input, select, .add-btn {
+    width: 100%;
   }
   
-  .stat-value {
-    font-size: 1.3rem;
+  .search-wrapper {
+    flex-direction: column;
+  }
+  
+  .search-btn, .clear-search {
+    width: 100%;
   }
 }
 </style>
