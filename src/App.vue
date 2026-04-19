@@ -27,7 +27,6 @@
           <span class="category-icon">{{ getCategoryIcon(cat.id) }}</span>
           <strong>{{ cat.name }}</strong> - {{ cat.description }}
           <div class="item-actions">
-            <button class="edit-btn" @click="editCategory(cat)">✏️</button>
             <button class="delete-btn" @click="deleteCategory(cat.id)">🗑️</button>
           </div>
         </li>
@@ -48,8 +47,10 @@
         <li v-for="prod in filteredProducts" :key="prod.id">
           <span class="item-id">#{{ prod.id }}</span>
           <strong>{{ prod.name }}</strong> ({{ prod.brand }}) - {{ prod.categoryName }}
+          <span class="expiry-badge" v-if="prod.expirationDate" :class="{ expired: isExpired(prod.expirationDate) }">
+            📅 до {{ prod.expirationDate }}
+          </span>
           <div class="item-actions">
-            <button class="edit-btn" @click="editProduct(prod)">✏️</button>
             <button class="delete-btn" @click="deleteProduct(prod.id)">🗑️</button>
           </div>
         </li>
@@ -77,7 +78,6 @@
             📅 до {{ loc.expirationDate }}
           </span>
           <div class="item-actions">
-            <button class="edit-btn" @click="editStorage(loc)">✏️</button>
             <button class="delete-btn" @click="deleteStorage(loc.id)">🗑️</button>
           </div>
         </li>
@@ -110,8 +110,8 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 
+// Звездочки
 const stars = ref([])
-
 const createStars = () => {
   const starCount = 30
   for (let i = 0; i < starCount; i++) {
@@ -129,6 +129,7 @@ const createStars = () => {
   }
 }
 
+// Поиск
 const searchInput = ref('')
 const searchQuery = ref('')
 
@@ -141,7 +142,7 @@ const clearSearch = () => {
   searchQuery.value = ''
 }
 
-const categories = ref([
+const defaultCategories = [
   { id: 1, name: 'Уход за лицом', description: 'Кремы, сыворотки, тонеры, маски, пилинги' },
   { id: 2, name: 'Уход за телом', description: 'Лосьоны, скрабы, масла, молочко, антицеллюлитные средства' },
   { id: 3, name: 'Уход за волосами', description: 'Шампуни, кондиционеры, маски, спреи, сыворотки' },
@@ -151,9 +152,9 @@ const categories = ref([
   { id: 7, name: 'Средства для умывания и демакияжа', description: 'Гели, пенки, мицеллярная вода, гидрофильные масла' },
   { id: 8, name: 'Солнцезащита', description: 'Кремы, спреи, стики с SPF' },
   { id: 9, name: 'Наборы', description: 'Готовые наборы' },
-])
+]
 
-const products = ref([
+const defaultProducts = [
   { id: 1, name: 'Сыворотка для лица', brand: 'MIXIT', categoryId: 1, expirationDate: '2026-01-15' },
   { id: 2, name: 'Крем для лица с витамином C', brand: 'The Act', categoryId: 1, expirationDate: '2027-02-22' },
   { id: 3, name: 'Дневной крем для лица', brand: 'Чёрный жемчуг', categoryId: 1, expirationDate: '2028-03-10' },
@@ -178,9 +179,9 @@ const products = ref([
   { id: 22, name: 'Набор блеск для губ Rhode 4 шт', brand: 'Rhode', categoryId: 9, expirationDate: '2026-10-02' },
   { id: 23, name: 'Набор Гель для душа и Лосьон для тела Dark Cherry & Almond', brand: 'Sokolov', categoryId: 9, expirationDate: '2027-11-11' },
   { id: 24, name: 'Набор скрабов для тела кокос и грейпфрут', brand: 'The Act', categoryId: 9, expirationDate: '2028-12-29' },
-])
+]
 
-const storageLocations = ref([
+const defaultStorageLocations = [
   { id: 1, name: 'Стеллаж А, полка 1', productId: 1, quantity: 5, expirationDate: '2026-01-15' },
   { id: 2, name: 'Стеллаж А, полка 1', productId: 2, quantity: 3, expirationDate: '2027-02-22' },
   { id: 3, name: 'Стеллаж А, полка 1', productId: 3, quantity: 4, expirationDate: '2028-03-10' },
@@ -205,9 +206,13 @@ const storageLocations = ref([
   { id: 22, name: 'Стеллаж Д, полка 3', productId: 22, quantity: 3, expirationDate: '2026-10-02' },
   { id: 23, name: 'Стеллаж Д, полка 3', productId: 23, quantity: 2, expirationDate: '2027-11-11' },
   { id: 24, name: 'Стеллаж Д, полка 3', productId: 24, quantity: 4, expirationDate: '2028-12-29' },
-])
+]
 
-// Формы
+const categories = ref([...defaultCategories])
+const products = ref([...defaultProducts])
+const storageLocations = ref([...defaultStorageLocations])
+
+
 const newCategory = ref({ name: '', description: '' })
 const newProduct = ref({ name: '', brand: '', categoryId: null, expirationDate: '' })
 const newStorage = ref({ name: '', productId: null, quantity: 1, expirationDate: '' })
@@ -247,6 +252,7 @@ const soonExpiringCount = computed(() => {
 })
 
 const isExpired = (date) => {
+  if (!date) return false
   return new Date(date) < new Date()
 }
 
@@ -258,6 +264,12 @@ const getCategoryIcon = (id) => {
   return icons[id] || '✨'
 }
 
+const saveToLocalStorage = () => {
+  localStorage.setItem('cosmetics_categories', JSON.stringify(categories.value))
+  localStorage.setItem('cosmetics_products', JSON.stringify(products.value))
+  localStorage.setItem('cosmetics_storage', JSON.stringify(storageLocations.value))
+}
+
 const addCategory = () => {
   if (!newCategory.value.name) return
   categories.value.push({
@@ -266,19 +278,14 @@ const addCategory = () => {
     description: newCategory.value.description,
   })
   newCategory.value = { name: '', description: '' }
+  saveToLocalStorage()
 }
 
 const deleteCategory = (id) => {
   if (confirm('Удалить категорию?')) {
     categories.value = categories.value.filter(c => c.id !== id)
+    saveToLocalStorage()
   }
-}
-
-const editCategory = (cat) => {
-  const newName = prompt('Новое название категории:', cat.name)
-  if (newName) cat.name = newName
-  const newDesc = prompt('Новое описание:', cat.description)
-  if (newDesc !== null) cat.description = newDesc
 }
 
 const addProduct = () => {
@@ -291,20 +298,15 @@ const addProduct = () => {
     expirationDate: newProduct.value.expirationDate,
   })
   newProduct.value = { name: '', brand: '', categoryId: null, expirationDate: '' }
+  saveToLocalStorage()
 }
 
 const deleteProduct = (id) => {
   if (confirm('Удалить средство?')) {
     products.value = products.value.filter(p => p.id !== id)
     storageLocations.value = storageLocations.value.filter(loc => loc.productId !== id)
+    saveToLocalStorage()
   }
-}
-
-const editProduct = (prod) => {
-  const newName = prompt('Новое название средства:', prod.name)
-  if (newName) prod.name = newName
-  const newBrand = prompt('Новый бренд:', prod.brand)
-  if (newBrand !== null) prod.brand = newBrand
 }
 
 const addStorage = () => {
@@ -317,29 +319,26 @@ const addStorage = () => {
     expirationDate: newStorage.value.expirationDate,
   })
   newStorage.value = { name: '', productId: null, quantity: 1, expirationDate: '' }
+  saveToLocalStorage()
 }
 
 const deleteStorage = (id) => {
-  storageLocations.value = storageLocations.value.filter(loc => loc.id !== id)
-}
-
-const editStorage = (loc) => {
-  const newName = prompt('Новое название места:', loc.name)
-  if (newName) loc.name = newName
-  const newQty = prompt('Новое количество:', String(loc.quantity))
-  if (newQty && !isNaN(newQty)) loc.quantity = parseInt(newQty)
-}
-
-const resetAll = () => {
-  if (confirm('Сбросить все данные?')) {
-    location.reload()
+  if (confirm('Удалить место хранения?')) {
+    storageLocations.value = storageLocations.value.filter(loc => loc.id !== id)
+    saveToLocalStorage()
   }
 }
 
-const saveToLocalStorage = () => {
-  localStorage.setItem('cosmetics_categories', JSON.stringify(categories.value))
-  localStorage.setItem('cosmetics_products', JSON.stringify(products.value))
-  localStorage.setItem('cosmetics_storage', JSON.stringify(storageLocations.value))
+// Сброс
+const resetAll = () => {
+  if (confirm('Сбросить все данные? Вернутся начальные настройки.')) {
+    localStorage.removeItem('cosmetics_categories')
+    localStorage.removeItem('cosmetics_products')
+    localStorage.removeItem('cosmetics_storage')
+    categories.value = JSON.parse(JSON.stringify(defaultCategories))
+    products.value = JSON.parse(JSON.stringify(defaultProducts))
+    storageLocations.value = JSON.parse(JSON.stringify(defaultStorageLocations))
+  }
 }
 
 const loadFromLocalStorage = () => {
@@ -564,11 +563,6 @@ button {
   transition: all 0.2s;
 }
 
-.edit-btn {
-  background: #f0e6e0;
-  color: #e89f6f;
-}
-
 .delete-btn {
   background: #ffe0e0;
   color: #e86f6f;
@@ -651,6 +645,7 @@ input:focus, select:focus {
   color: #e86f6f;
   font-weight: 500;
 }
+
 @media (max-width: 700px) {
   li {
     flex-direction: column;
